@@ -30,3 +30,20 @@ esptool.py -p /dev/cu.usbserial-0001 -b 460800 --before default_reset --after ha
 ````
 
 Note: You need to first store wifi credential in kublet, and that can only be done if an app has been uploaded at least once from the mobile app.
+
+## Flash-encrypted devices
+
+Some Kublets, including the recovered development unit, have ESP32 flash
+encryption enabled. The archived vendor firmware and partition binaries are
+already encrypted, so flash those files with the commands above. A locally
+built app, however, must be encrypted by the device during its first USB
+flash:
+
+```
+esptool.py -p /dev/cu.usbserial-0001 -b 460800 --before default_reset --after hard_reset --chip esp32 write_flash --encrypt --flash_mode dio --flash_size detect --flash_freq 40m 0x10000 <app-firmware.bin>
+```
+
+After a custom app with `OTAServer` is running, use its OTA workflow for
+subsequent updates; do not replace the encrypted partition table with a
+plaintext build artifact. Add device authentication before using that OTA
+surface beyond the development network.
