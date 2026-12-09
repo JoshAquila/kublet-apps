@@ -1,0 +1,250 @@
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <Preferences.h>
+#include <WiFiClientSecure.h>
+#include <kgfx.h>
+#include <otaserver.h>
+
+namespace {
+constexpr uint32_t kPollIntervalMs = 15 * 1000;
+constexpr uint32_t kStaleAfterMs = 75 * 1000;
+constexpr int kScreenWidth = 240;
+
+OTAServer ota;
+KGFX ui;
+Preferences preferences;
+WiFiClientSecure tls;
+
+String serverUrl;
+String deviceKey;
+String serverCa;
+uint32_t lastPollAt = 0;
+uint32_t lastSuccessAt = 0;
+bool hasState = false;
+bool stale = true;
+
+struct Metric {
+  String label;
+  String value;
+};
+
+String state = "offline";
+String headline = "Waiting for Pulse";
+String detail = "Device is not configured";
+String templateName = "status";
+Metric metrics[4];
+uint8_t metricCount = 0;
+int progress = -1;
+bool celebration = false;
+
+uint16_t colorForState(const String& value) {
+  if (value == "thinking") return TFT_CYAN;
+  if (value == "building") return TFT_BLUE;
+  if (value == "success") return TFT_GREEN;
+  if (value == "needs_attention") return TFT_ORANGE;
+  if (value == "sleeping") return 0x7B9F;
+  if (value == "error") return TFT_RED;
+  if (value == "offline") return 0x8410;
+  return TFT_WHITE;
+}
+
+const char* labelForState(const String& value) {
+  if (value == "needs_attention") return "NEEDS ATTENTION";
+  return value.c_str();
+}
+
+void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t color) {
+  ui.tft.TTFdestination(&ui.tft);
+  ui.tft.setTTFFont(font);
+  ui.tft.setTextColor(color, TFT_BLACK);
+  const int width = ui.tft.TTFtextWidth(text.c_str());
+  ui.tft.setCursor((kScreenWidth - width) / 2, y);
+  ui.tft.print(text);
+}
+
+void drawStatusGlyph(uint16_t color) {
+  const int cx = 120;
+  const int cy = 68;
+  ui.tft.drawCircle(cx, cy, 30, color);
+  ui.tft.drawCircle(cx, cy, 29, color);
+
+  if (state == "thinking" || state == "building") {
+    const float phase = (millis() % 1600) / 1600.0f * 6.2831853f;
+    const int x = cx + static_cast<int>(cosf(phase) * 21);
+    const int y = cy + static_cast<int>(sinf(phase) * 21);
+    ui.tft.fillCircle(x, y, 4, color);
+  } else if (state == "success") {
+    ui.tft.drawLine(cx - 14, cy, cx - 3, cy + 12, color);
+    ui.tft.drawLine(cx - 3, cy + 12, cx + 17, cy - 13, color);
+  } else if (state == "needs_attention" || state == "error") {
+    ui.tft.fillRect(cx - 2, cy - 16, 4, 20, color);
+    ui.tft.fillCircle(cx, cy + 13, 3, color);
+  } else if (state == "sleeping") {
+    drawCentered("z z", 57, Arial_16, color);
+  } else {
+    ui.tft.fillCircle(cx - 10, cy, 4, color);
+    ui.tft.fillCircle(cx + 10, cy, 4, color);
+  }
+}
+
+String ellipsize(const String& value, size_t maxLength) {
+  if (value.length() <= maxLength) return value;
+  return value.substring(0, maxLength - 3) + "...";
+}
+
+void drawScreen() {
+  const uint16_t accent = stale ? TFT_ORANGE : colorForState(state);
+  ui.tft.fillScreen(TFT_BLACK);
+
+  drawCentered("PROJECT PULSE", 10, Arial_11, 0x8410);
+  drawStatusGlyph(accent);
+  String stateLabel = labelForState(state);
+  stateLabel.toUpperCase();
+  drawCentered(stateLabel, 108, Arial_11, accent);
+  drawCentered(ellipsize(headline, 23), 127, Arial_20_Bold, TFT_WHITE);
+  drawCentered(ellipsize(detail, 34), 154, Arial_11, 0xBDF7);
+
+  if (progress >= 0) {
+    ui.tft.drawRoundRect(25, 176, 190, 10, 5, 0x4208);
+    const int fill = map(constrain(progress, 0, 100), 0, 100, 0, 186);
+    if (fill > 0) ui.tft.fillRoundRect(27, 178, fill, 6, 3, accent);
+  }
+
+  const int startY = progress >= 0 ? 198 : 181;
+  for (uint8_t i = 0; i < metricCount && i < 2; i++) {
+    const int y = startY + i * 19;
+    ui.tft.setTextColor(0x8410, TFT_BLACK);
+    ui.tft.setTTFFont(Arial_11);
+    ui.tft.setCursor(20, y);
+    ui.tft.print(ellipsize(metrics[i].label, 16));
+    const String value = ellipsize(metrics[i].value, 13);
+    const int valueWidth = ui.tft.TTFtextWidth(value.c_str());
+    ui.tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    ui.tft.setCursor(220 - valueWidth, y);
+    ui.tft.print(value);
+  }
+
+  if (stale) drawCentered("STALE DATA", 226, Arial_11, TFT_ORANGE);
+  if (celebration) drawCentered("* * *", 226, Arial_11, TFT_GREEN);
+}
+
+bool configured() {
+  return serverUrl.length() > 0 && deviceKey.length() > 0 && serverCa.length() > 0;
+}
+
+void loadConfig() {
+  preferences.begin("app", true);
+  serverUrl = preferences.getString("server_url", "");
+  deviceKey = preferences.getString("pulse_key", "");
+  serverCa = preferences.getString("server_ca", "");
+  preferences.end();
+
+  while (serverUrl.endsWith("/")) serverUrl.remove(serverUrl.length() - 1);
+}
+
+bool parseState(const String& payload) {
+  JsonDocument doc;
+  const DeserializationError error = deserializeJson(doc, payload);
+  if (error) {
+    Serial.printf("Pulse: JSON error %s\n", error.c_str());
+    return false;
+  }
+
+  JsonObject display = doc["state"]["display"];
+  if (display.isNull()) {
+    state = "offline";
+    headline = "No active state";
+    detail = "Waiting for Agent Control";
+    templateName = "status";
+    metricCount = 0;
+    progress = -1;
+    celebration = false;
+    hasState = false;
+    return true;
+  }
+
+  state = String(display["state"] | "offline");
+  headline = String(display["headline"] | "Pulse");
+  detail = String(display["detail"] | "");
+  templateName = String(display["template"] | "status");
+  progress = display["progress"].is<int>() ? display["progress"].as<int>() : -1;
+  celebration = display["celebration"] | false;
+
+  metricCount = 0;
+  for (JsonObject metric : display["metrics"].as<JsonArray>()) {
+    if (metricCount >= 4) break;
+    metrics[metricCount].label = String(metric["label"] | "");
+    metrics[metricCount].value = metric["value"].is<const char*>()
+      ? String(metric["value"].as<const char*>())
+      : String(metric["value"] | 0);
+    metricCount++;
+  }
+
+  hasState = true;
+  return true;
+}
+
+bool pollPulse() {
+  if (!configured()) {
+    state = "offline";
+    headline = "Pulse setup needed";
+    detail = "Set URL, key, and CA";
+    stale = true;
+    return false;
+  }
+
+  tls.setCACert(serverCa.c_str());
+  HTTPClient client;
+  const String endpoint = serverUrl + "/pulse/device/state";
+  if (!client.begin(tls, endpoint)) {
+    Serial.println("Pulse: HTTPS client setup failed");
+    return false;
+  }
+  client.addHeader("x-pulse-device-key", deviceKey);
+  const int status = client.GET();
+  bool ok = false;
+  if (status == HTTP_CODE_OK) {
+    ok = parseState(client.getString());
+  } else {
+    Serial.printf("Pulse: HTTP %d\n", status);
+  }
+  client.end();
+
+  if (ok) {
+    lastSuccessAt = millis();
+    stale = false;
+  }
+  return ok;
+}
+}  // namespace
+
+void setup() {
+  Serial.begin(460800);
+  Serial.println("Starting Project Pulse");
+  ota.connectWiFi();
+  ota.run();
+
+  ui.init();
+  ui.clear();
+  loadConfig();
+  drawScreen();
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    ota.handle();
+    const uint32_t now = millis();
+    if (lastPollAt == 0 || now - lastPollAt >= kPollIntervalMs) {
+      lastPollAt = now;
+      pollPulse();
+      drawScreen();
+    }
+    const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
+    if (nextStale != stale) {
+      stale = nextStale;
+      drawScreen();
+    }
+  }
+  delay(16);
+}
