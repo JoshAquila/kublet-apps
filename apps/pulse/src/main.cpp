@@ -108,6 +108,19 @@ void drawCompanion(uint16_t color) {
     }
   }
 
+  // Keep the original companion intact; this small mouth only gives its
+  // existing face more expression.
+  if (state == "success") {
+    ui.tft.drawLine(cx - 14, cy + 8, cx - 7, cy + 14, color);
+    ui.tft.drawLine(cx - 7, cy + 14, cx + 7, cy + 14, color);
+    ui.tft.drawLine(cx + 7, cy + 14, cx + 14, cy + 8, color);
+  } else if (state == "needs_attention" || state == "error") {
+    ui.tft.drawLine(cx - 11, cy + 15, cx, cy + 9, color);
+    ui.tft.drawLine(cx, cy + 9, cx + 11, cy + 15, color);
+  } else if (state != "sleeping") {
+    ui.tft.drawLine(cx - 12, cy + 11, cx + 12, cy + 11, color);
+  }
+
   ui.tft.fillCircle(cx - 25, cy + 28, 3, color);
   ui.tft.fillCircle(cx, cy + 28, 3, color);
   ui.tft.fillCircle(cx + 25, cy + 28, 3, color);
@@ -134,13 +147,7 @@ void drawScreen() {
   stateLabel.toUpperCase();
   drawCentered(stateLabel, 178, Arial_20_Bold, accent);
 
-  if (progress >= 0) {
-    ui.tft.drawRoundRect(25, 203, 190, 8, 4, 0x4208);
-    const int fill = map(constrain(progress, 0, 100), 0, 100, 0, 186);
-    if (fill > 0) ui.tft.fillRoundRect(27, 205, fill, 4, 2, accent);
-  }
-
-  const int startY = progress >= 0 ? 217 : 205;
+  const int startY = 205;
   for (uint8_t i = 0; i < metricCount && i < 2; i++) {
     const int y = startY + i * 19;
     ui.tft.setTextColor(0x8410, TFT_BLACK);
