@@ -31,7 +31,7 @@ struct Metric {
 
 String state = "offline";
 String headline = "Waiting for Pulse";
-String detail = "Device is not configured";
+String displayDetail = "Device is not configured";
 String templateName = "status";
 Metric metrics[4];
 uint8_t metricCount = 0;
@@ -103,7 +103,7 @@ void drawScreen() {
   stateLabel.toUpperCase();
   drawCentered(stateLabel, 108, Arial_11, accent);
   drawCentered(ellipsize(headline, 23), 127, Arial_20_Bold, TFT_WHITE);
-  drawCentered(ellipsize(detail, 34), 154, Arial_11, 0xBDF7);
+  drawCentered(ellipsize(displayDetail, 34), 154, Arial_11, 0xBDF7);
 
   if (progress >= 0) {
     ui.tft.drawRoundRect(25, 176, 190, 10, 5, 0x4208);
@@ -155,7 +155,7 @@ bool parseState(const String& payload) {
   if (display.isNull()) {
     state = "offline";
     headline = "No active state";
-    detail = "Waiting for Agent Control";
+    displayDetail = "Waiting for Agent Control";
     templateName = "status";
     metricCount = 0;
     progress = -1;
@@ -166,7 +166,7 @@ bool parseState(const String& payload) {
 
   state = String(display["state"] | "offline");
   headline = String(display["headline"] | "Pulse");
-  detail = String(display["detail"] | "");
+  displayDetail = String(display["detail"] | "");
   templateName = String(display["template"] | "status");
   progress = display["progress"].is<int>() ? display["progress"].as<int>() : -1;
   celebration = display["celebration"] | false;
@@ -189,7 +189,7 @@ bool pollPulse() {
   if (!configured()) {
     state = "offline";
     headline = "Pulse setup needed";
-    detail = "Set URL, key, and CA";
+    displayDetail = "Set URL, key, and CA";
     stale = true;
     return false;
   }
@@ -222,13 +222,22 @@ bool pollPulse() {
 void setup() {
   Serial.begin(460800);
   Serial.println("Starting Project Pulse");
+
+  // Bring the panel up before Wi-Fi. connectWiFi() can block while a network
+  // is unavailable, and a completely blank screen is a terrible diagnostic.
+  ui.init();
+  loadConfig();
+  state = "thinking";
+  headline = "Connecting Wi-Fi";
+  displayDetail = "Starting Project Pulse";
+  stale = true;
+  drawScreen();
+
   ota.connectWiFi();
   ota.run();
 
-  ui.init();
-  ui.clear();
-  loadConfig();
-  drawScreen();
+  // Force the first poll on the first loop after Wi-Fi comes up.
+  lastPollAt = 0;
 }
 
 void loop() {
