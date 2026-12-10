@@ -11,6 +11,8 @@ constexpr uint32_t kPollIntervalMs = 15 * 1000;
 constexpr uint32_t kStaleAfterMs = 75 * 1000;
 constexpr uint32_t kAnimationIntervalMs = 120;
 constexpr int kScreenWidth = 240;
+constexpr int kCompanionTop = 12;
+constexpr int kCompanionHeight = 158;
 
 OTAServer ota;
 KGFX ui;
@@ -71,44 +73,51 @@ void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t col
 
 void drawCompanion(uint16_t color) {
   const int cx = 120;
-  const int cy = 67 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 420.0f) * 2) : 0);
+  const int cy = 89 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 420.0f) * 3) : 0);
   const bool blink = (millis() % 4200) > 3920;
   const uint16_t shell = 0x5B9F;
   const uint16_t panel = 0x18C3;
 
   // An original desk companion: antenna, side bolts, steel shell, and expressive eyes.
   // It is deliberately not a copy of any game character.
-  ui.tft.drawLine(cx, cy - 34, cx, cy - 25, color);
-  ui.tft.fillCircle(cx, cy - 37, 3, color);
-  ui.tft.fillCircle(cx - 35, cy - 3, 6, shell);
-  ui.tft.fillCircle(cx + 35, cy - 3, 6, shell);
-  ui.tft.fillRoundRect(cx - 32, cy - 25, 64, 51, 17, shell);
-  ui.tft.drawRoundRect(cx - 32, cy - 25, 64, 51, 17, color);
-  ui.tft.fillRoundRect(cx - 25, cy - 17, 50, 29, 11, panel);
-  ui.tft.drawRoundRect(cx - 25, cy - 17, 50, 29, 11, 0x7BEF);
+  ui.tft.drawLine(cx, cy - 54, cx, cy - 39, color);
+  ui.tft.fillCircle(cx, cy - 58, 5, color);
+  ui.tft.fillCircle(cx - 52, cy - 4, 9, shell);
+  ui.tft.fillCircle(cx + 52, cy - 4, 9, shell);
+  ui.tft.fillRoundRect(cx - 48, cy - 39, 96, 77, 24, shell);
+  ui.tft.drawRoundRect(cx - 48, cy - 39, 96, 77, 24, color);
+  ui.tft.fillRoundRect(cx - 38, cy - 27, 76, 44, 15, panel);
+  ui.tft.drawRoundRect(cx - 38, cy - 27, 76, 44, 15, 0x7BEF);
 
   if (state == "sleeping") {
-    drawCentered("z z", cy - 5, Arial_16, color);
+    drawCentered("z z", cy - 5, Arial_20_Bold, color);
   } else if (state == "success") {
-    ui.tft.drawLine(cx - 14, cy - 1, cx - 3, cy + 10, color);
-    ui.tft.drawLine(cx - 3, cy + 10, cx + 17, cy - 12, color);
+    ui.tft.drawLine(cx - 22, cy, cx - 5, cy + 17, color);
+    ui.tft.drawLine(cx - 5, cy + 17, cx + 27, cy - 18, color);
   } else if (state == "needs_attention" || state == "error") {
-    ui.tft.fillRect(cx - 2, cy - 12, 4, 16, color);
-    ui.tft.fillCircle(cx, cy + 10, 3, color);
+    ui.tft.fillRect(cx - 3, cy - 18, 6, 25, color);
+    ui.tft.fillCircle(cx, cy + 17, 4, color);
   } else {
-    const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 3) : 0;
-    const int eyeHeight = blink ? 2 : 10;
-    ui.tft.fillRoundRect(cx - 17 + pupilOffset, cy - 7, 10, eyeHeight, 4, color);
-    ui.tft.fillRoundRect(cx + 7 + pupilOffset, cy - 7, 10, eyeHeight, 4, color);
+    const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 5) : 0;
+    const int eyeHeight = blink ? 3 : 15;
+    ui.tft.fillRoundRect(cx - 27 + pupilOffset, cy - 11, 16, eyeHeight, 6, color);
+    ui.tft.fillRoundRect(cx + 11 + pupilOffset, cy - 11, 16, eyeHeight, 6, color);
     if (state == "building") {
       const float phase = (millis() % 1200) / 1200.0f * 6.2831853f;
-      ui.tft.fillCircle(cx + static_cast<int>(cosf(phase) * 37), cy + static_cast<int>(sinf(phase) * 26), 3, color);
+      ui.tft.fillCircle(cx + static_cast<int>(cosf(phase) * 56), cy + static_cast<int>(sinf(phase) * 39), 4, color);
     }
   }
 
-  ui.tft.fillCircle(cx - 17, cy + 18, 2, color);
-  ui.tft.fillCircle(cx, cy + 18, 2, color);
-  ui.tft.fillCircle(cx + 17, cy + 18, 2, color);
+  ui.tft.fillCircle(cx - 25, cy + 28, 3, color);
+  ui.tft.fillCircle(cx, cy + 28, 3, color);
+  ui.tft.fillCircle(cx + 25, cy + 28, 3, color);
+}
+
+void redrawCompanion() {
+  // Only repaint this canvas during animation. Full-screen redraws made eye
+  // movement flash and briefly exposed stale accent colors.
+  ui.tft.fillRect(0, kCompanionTop, kScreenWidth, kCompanionHeight, TFT_BLACK);
+  drawCompanion(colorForState(state));
 }
 
 String ellipsize(const String& value, size_t maxLength) {
@@ -117,24 +126,21 @@ String ellipsize(const String& value, size_t maxLength) {
 }
 
 void drawScreen() {
-  const uint16_t accent = stale ? TFT_ORANGE : colorForState(state);
+  const uint16_t accent = colorForState(state);
   ui.tft.fillScreen(TFT_BLACK);
 
-  drawCentered("PROJECT PULSE", 10, Arial_11, 0x8410);
   drawCompanion(accent);
   String stateLabel = labelForState(state);
   stateLabel.toUpperCase();
-  drawCentered(stateLabel, 108, Arial_11, accent);
-  drawCentered(ellipsize(headline, 23), 127, Arial_20_Bold, TFT_WHITE);
-  drawCentered(ellipsize(displayDetail, 34), 154, Arial_11, 0xBDF7);
+  drawCentered(stateLabel, 178, Arial_20_Bold, accent);
 
   if (progress >= 0) {
-    ui.tft.drawRoundRect(25, 176, 190, 10, 5, 0x4208);
+    ui.tft.drawRoundRect(25, 203, 190, 8, 4, 0x4208);
     const int fill = map(constrain(progress, 0, 100), 0, 100, 0, 186);
-    if (fill > 0) ui.tft.fillRoundRect(27, 178, fill, 6, 3, accent);
+    if (fill > 0) ui.tft.fillRoundRect(27, 205, fill, 4, 2, accent);
   }
 
-  const int startY = progress >= 0 ? 198 : 181;
+  const int startY = progress >= 0 ? 217 : 205;
   for (uint8_t i = 0; i < metricCount && i < 2; i++) {
     const int y = startY + i * 19;
     ui.tft.setTextColor(0x8410, TFT_BLACK);
@@ -148,7 +154,7 @@ void drawScreen() {
     ui.tft.print(value);
   }
 
-  if (stale) drawCentered("STALE DATA", 226, Arial_11, TFT_ORANGE);
+  if (stale) drawCentered("OFFLINE", 226, Arial_11, 0x8410);
   if (celebration) drawCentered("* * *", 226, Arial_11, TFT_GREEN);
 }
 
@@ -344,7 +350,7 @@ void loop() {
     }
     if (templateName == "companion" && now - lastAnimationAt >= kAnimationIntervalMs) {
       lastAnimationAt = now;
-      drawScreen();
+      redrawCompanion();
     }
   }
   delay(16);
