@@ -34,7 +34,7 @@ def detect_serial_port() -> str:
 
 
 def find_nvs_gen() -> str:
-    """Locate nvs_partition_gen.py from the PlatformIO ESP-IDF package."""
+    """Locate nvs_partition_gen.py from PlatformIO or the installed package."""
     pio = Path.home() / ".platformio"
     direct = (
         pio
@@ -51,8 +51,20 @@ def find_nvs_gen() -> str:
     for path in pio.glob("**/nvs_partition_gen.py"):
         return str(path)
 
+    # The project declares esp-idf-nvs-partition-gen as a Python dependency,
+    # which is the normal source when only the Arduino PlatformIO framework is
+    # installed (and therefore no PlatformIO ESP-IDF package exists).
+    try:
+        import esp_idf_nvs_partition_gen
+
+        package_path = Path(esp_idf_nvs_partition_gen.__file__).parent / "nvs_partition_gen.py"
+        if package_path.exists():
+            return str(package_path)
+    except ImportError:
+        pass
+
     print("Error: Could not find nvs_partition_gen.py.")
-    print("  Make sure PlatformIO + ESP-IDF framework are installed.")
+    print("  Run `uv sync` to install esp-idf-nvs-partition-gen.")
     sys.exit(1)
 
 
