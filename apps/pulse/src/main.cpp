@@ -9,6 +9,7 @@
 namespace {
 constexpr uint32_t kPollIntervalMs = 15 * 1000;
 constexpr uint32_t kStaleAfterMs = 75 * 1000;
+constexpr uint32_t kAnimationIntervalMs = 120;
 constexpr int kScreenWidth = 240;
 
 OTAServer ota;
@@ -21,6 +22,7 @@ String deviceKey;
 String serverCa;
 uint32_t lastPollAt = 0;
 uint32_t lastSuccessAt = 0;
+uint32_t lastAnimationAt = 0;
 bool hasState = false;
 bool stale = true;
 bool otaReady = false;
@@ -67,29 +69,46 @@ void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t col
   ui.tft.print(text);
 }
 
-void drawStatusGlyph(uint16_t color) {
+void drawCompanion(uint16_t color) {
   const int cx = 120;
-  const int cy = 68;
-  ui.tft.drawCircle(cx, cy, 30, color);
-  ui.tft.drawCircle(cx, cy, 29, color);
+  const int cy = 67 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 420.0f) * 2) : 0);
+  const bool blink = (millis() % 4200) > 3920;
+  const uint16_t shell = 0x5B9F;
+  const uint16_t panel = 0x18C3;
 
-  if (state == "thinking" || state == "building") {
-    const float phase = (millis() % 1600) / 1600.0f * 6.2831853f;
-    const int x = cx + static_cast<int>(cosf(phase) * 21);
-    const int y = cy + static_cast<int>(sinf(phase) * 21);
-    ui.tft.fillCircle(x, y, 4, color);
+  // An original desk companion: antenna, side bolts, steel shell, and expressive eyes.
+  // It is deliberately not a copy of any game character.
+  ui.tft.drawLine(cx, cy - 34, cx, cy - 25, color);
+  ui.tft.fillCircle(cx, cy - 37, 3, color);
+  ui.tft.fillCircle(cx - 35, cy - 3, 6, shell);
+  ui.tft.fillCircle(cx + 35, cy - 3, 6, shell);
+  ui.tft.fillRoundRect(cx - 32, cy - 25, 64, 51, 17, shell);
+  ui.tft.drawRoundRect(cx - 32, cy - 25, 64, 51, 17, color);
+  ui.tft.fillRoundRect(cx - 25, cy - 17, 50, 29, 11, panel);
+  ui.tft.drawRoundRect(cx - 25, cy - 17, 50, 29, 11, 0x7BEF);
+
+  if (state == "sleeping") {
+    drawCentered("z z", cy - 5, Arial_16, color);
   } else if (state == "success") {
-    ui.tft.drawLine(cx - 14, cy, cx - 3, cy + 12, color);
-    ui.tft.drawLine(cx - 3, cy + 12, cx + 17, cy - 13, color);
+    ui.tft.drawLine(cx - 14, cy - 1, cx - 3, cy + 10, color);
+    ui.tft.drawLine(cx - 3, cy + 10, cx + 17, cy - 12, color);
   } else if (state == "needs_attention" || state == "error") {
-    ui.tft.fillRect(cx - 2, cy - 16, 4, 20, color);
-    ui.tft.fillCircle(cx, cy + 13, 3, color);
-  } else if (state == "sleeping") {
-    drawCentered("z z", 57, Arial_16, color);
+    ui.tft.fillRect(cx - 2, cy - 12, 4, 16, color);
+    ui.tft.fillCircle(cx, cy + 10, 3, color);
   } else {
-    ui.tft.fillCircle(cx - 10, cy, 4, color);
-    ui.tft.fillCircle(cx + 10, cy, 4, color);
+    const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 3) : 0;
+    const int eyeHeight = blink ? 2 : 10;
+    ui.tft.fillRoundRect(cx - 17 + pupilOffset, cy - 7, 10, eyeHeight, 4, color);
+    ui.tft.fillRoundRect(cx + 7 + pupilOffset, cy - 7, 10, eyeHeight, 4, color);
+    if (state == "building") {
+      const float phase = (millis() % 1200) / 1200.0f * 6.2831853f;
+      ui.tft.fillCircle(cx + static_cast<int>(cosf(phase) * 37), cy + static_cast<int>(sinf(phase) * 26), 3, color);
+    }
   }
+
+  ui.tft.fillCircle(cx - 17, cy + 18, 2, color);
+  ui.tft.fillCircle(cx, cy + 18, 2, color);
+  ui.tft.fillCircle(cx + 17, cy + 18, 2, color);
 }
 
 String ellipsize(const String& value, size_t maxLength) {
@@ -102,7 +121,7 @@ void drawScreen() {
   ui.tft.fillScreen(TFT_BLACK);
 
   drawCentered("PROJECT PULSE", 10, Arial_11, 0x8410);
-  drawStatusGlyph(accent);
+  drawCompanion(accent);
   String stateLabel = labelForState(state);
   stateLabel.toUpperCase();
   drawCentered(stateLabel, 108, Arial_11, accent);
@@ -222,10 +241,10 @@ bool parseState(const String& payload) {
 
   JsonObject display = doc["state"]["display"];
   if (display.isNull()) {
-    state = "offline";
-    headline = "No active state";
-    displayDetail = "Waiting for Agent Control";
-    templateName = "status";
+    state = "idle";
+    headline = "Clank is idle";
+    displayDetail = "Standing by.";
+    templateName = "companion";
     metricCount = 0;
     progress = -1;
     celebration = false;
@@ -321,6 +340,10 @@ void loop() {
     const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
     if (nextStale != stale) {
       stale = nextStale;
+      drawScreen();
+    }
+    if (templateName == "companion" && now - lastAnimationAt >= kAnimationIntervalMs) {
+      lastAnimationAt = now;
       drawScreen();
     }
   }
