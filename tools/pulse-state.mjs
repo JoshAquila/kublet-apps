@@ -32,6 +32,7 @@ Options:
   --headline <text>       Override the display headline.
   --detail <text>         Override the display detail.
   --progress <0-100>      Optional progress value.
+  --expires-in <seconds>  Clear this state after the specified duration.
   --metric <label=value>  Repeat up to four times.
   --device <slug>         Default: kublet-clank-01.
   --agent <id>            Default: clank.
@@ -91,6 +92,13 @@ if (args.progress !== undefined) {
     throw new Error('--progress must be between 0 and 100.');
   }
   display.progress = progress;
+}
+if (args['expires-in'] !== undefined) {
+  const seconds = Number(args['expires-in']);
+  if (!Number.isFinite(seconds) || seconds < 1 || seconds > 86400) {
+    throw new Error('--expires-in must be between 1 and 86400 seconds.');
+  }
+  display.expiresAt = new Date(Date.now() + seconds * 1000).toISOString();
 }
 
 const endpoint = args.endpoint ?? 'https://be.getever.ai/runtime/pulse/publish';
