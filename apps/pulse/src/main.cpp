@@ -73,21 +73,23 @@ void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t col
 
 void drawCompanion(uint16_t color) {
   const int cx = 120;
-  const int cy = 89 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 420.0f) * 3) : 0);
+  const int cy = 92 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 420.0f) * 3) : 0);
   const bool blink = (millis() % 4200) > 3920;
   const uint16_t shell = 0x5B9F;
   const uint16_t panel = 0x18C3;
 
   // An original desk companion: antenna, side bolts, steel shell, and expressive eyes.
   // It is deliberately not a copy of any game character.
-  ui.tft.drawLine(cx, cy - 54, cx, cy - 39, color);
-  ui.tft.fillCircle(cx, cy - 58, 5, color);
-  ui.tft.fillCircle(cx - 52, cy - 4, 9, shell);
-  ui.tft.fillCircle(cx + 52, cy - 4, 9, shell);
-  ui.tft.fillRoundRect(cx - 48, cy - 39, 96, 77, 24, shell);
-  ui.tft.drawRoundRect(cx - 48, cy - 39, 96, 77, 24, color);
-  ui.tft.fillRoundRect(cx - 38, cy - 27, 76, 44, 15, panel);
-  ui.tft.drawRoundRect(cx - 38, cy - 27, 76, 44, 15, 0x7BEF);
+  ui.tft.drawLine(cx, cy - 60, cx, cy - 44, color);
+  ui.tft.fillCircle(cx, cy - 64, 5, color);
+  ui.tft.fillCircle(cx - 58, cy - 3, 9, shell);
+  ui.tft.fillCircle(cx + 58, cy - 3, 9, shell);
+  // Squarer faceplate: enough room for eyes and a mouth without losing the
+  // companion's existing antenna, shell, side bolts, or status light row.
+  ui.tft.fillRoundRect(cx - 54, cy - 43, 108, 86, 17, shell);
+  ui.tft.drawRoundRect(cx - 54, cy - 43, 108, 86, 17, color);
+  ui.tft.fillRoundRect(cx - 43, cy - 30, 86, 55, 10, panel);
+  ui.tft.drawRoundRect(cx - 43, cy - 30, 86, 55, 10, 0x7BEF);
 
   if (state == "sleeping") {
     drawCentered("z z", cy - 5, Arial_20_Bold, color);
@@ -100,8 +102,8 @@ void drawCompanion(uint16_t color) {
   } else {
     const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 5) : 0;
     const int eyeHeight = blink ? 3 : 15;
-    ui.tft.fillRoundRect(cx - 27 + pupilOffset, cy - 11, 16, eyeHeight, 6, color);
-    ui.tft.fillRoundRect(cx + 11 + pupilOffset, cy - 11, 16, eyeHeight, 6, color);
+    ui.tft.fillRoundRect(cx - 30 + pupilOffset, cy - 13, 18, eyeHeight, 6, color);
+    ui.tft.fillRoundRect(cx + 12 + pupilOffset, cy - 13, 18, eyeHeight, 6, color);
     if (state == "building") {
       const float phase = (millis() % 1200) / 1200.0f * 6.2831853f;
       ui.tft.fillCircle(cx + static_cast<int>(cosf(phase) * 56), cy + static_cast<int>(sinf(phase) * 39), 4, color);
@@ -121,9 +123,9 @@ void drawCompanion(uint16_t color) {
     ui.tft.drawLine(cx - 12, cy + 11, cx + 12, cy + 11, color);
   }
 
-  ui.tft.fillCircle(cx - 25, cy + 28, 3, color);
-  ui.tft.fillCircle(cx, cy + 28, 3, color);
-  ui.tft.fillCircle(cx + 25, cy + 28, 3, color);
+  ui.tft.fillCircle(cx - 28, cy + 33, 3, color);
+  ui.tft.fillCircle(cx, cy + 33, 3, color);
+  ui.tft.fillCircle(cx + 28, cy + 33, 3, color);
 }
 
 void redrawCompanion() {
@@ -148,8 +150,12 @@ void drawScreen() {
   drawCentered(stateLabel, 178, Arial_20_Bold, accent);
 
   const int startY = 205;
-  for (uint8_t i = 0; i < metricCount && i < 2; i++) {
-    const int y = startY + i * 19;
+  uint8_t visibleMetricCount = 0;
+  for (uint8_t i = 0; i < metricCount && visibleMetricCount < 2; i++) {
+    // Runtime reachability will become its own future UI treatment; don't
+    // consume companion space with a redundant uptime metric today.
+    if (metrics[i].label.equalsIgnoreCase("uptime")) continue;
+    const int y = startY + visibleMetricCount * 19;
     ui.tft.setTextColor(0x8410, TFT_BLACK);
     ui.tft.setTTFFont(Arial_11);
     ui.tft.setCursor(20, y);
@@ -159,6 +165,7 @@ void drawScreen() {
     ui.tft.setTextColor(TFT_WHITE, TFT_BLACK);
     ui.tft.setCursor(220 - valueWidth, y);
     ui.tft.print(value);
+    visibleMetricCount++;
   }
 
   if (stale) drawCentered("OFFLINE", 226, Arial_11, 0x8410);
