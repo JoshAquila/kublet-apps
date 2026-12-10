@@ -23,6 +23,10 @@ uint32_t lastPollAt = 0;
 uint32_t lastSuccessAt = 0;
 bool hasState = false;
 bool stale = true;
+bool otaReady = false;
+bool wifiConfigured = false;
+bool wifiFailureShown = false;
+uint32_t wifiAttemptAt = 0;
 
 struct Metric {
   String label;
@@ -143,6 +147,71 @@ void loadConfig() {
   while (serverUrl.endsWith("/")) serverUrl.remove(serverUrl.length() - 1);
 }
 
+void beginWiFi() {
+  Preferences wifiPreferences;
+  if (!wifiPreferences.begin("core", true)) {
+    state = "error";
+    headline = "Wi-Fi setup needed";
+    displayDetail = "NVS is unavailable";
+    stale = true;
+    drawScreen();
+    return;
+  }
+
+  const String ssid = wifiPreferences.getString("ssid", "");
+  const String password = wifiPreferences.getString("pw", "");
+  wifiPreferences.end();
+
+  if (ssid.isEmpty() || password.isEmpty()) {
+    state = "error";
+    headline = "Wi-Fi setup needed";
+    displayDetail = "Missing network config";
+    stale = true;
+    drawScreen();
+    Serial.println("Pulse: Wi-Fi credentials missing from NVS");
+    return;
+  }
+
+  wifiConfigured = true;
+  wifiFailureShown = false;
+  wifiAttemptAt = millis();
+  state = "thinking";
+  headline = "Connecting Wi-Fi";
+  displayDetail = ssid;
+  stale = true;
+  drawScreen();
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(ssid.c_str(), password.c_str());
+  Serial.printf("Pulse: joining Wi-Fi (%s)\n", ssid.c_str());
+}
+
+void updateWiFi() {
+  if (!wifiConfigured) return;
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!otaReady) {
+      ota.run();
+      otaReady = true;
+      Serial.printf("Pulse: Wi-Fi connected (%s)\n", WiFi.localIP().toString().c_str());
+    }
+    return;
+  }
+
+  constexpr uint32_t kWiFiTimeoutMs = 20 * 1000;
+  constexpr uint32_t kWiFiRetryMs = 45 * 1000;
+  const uint32_t elapsed = millis() - wifiAttemptAt;
+  if (elapsed >= kWiFiTimeoutMs && !wifiFailureShown) {
+    state = "needs_attention";
+    headline = "Wi-Fi unavailable";
+    displayDetail = "Check password or 2.4 GHz";
+    stale = true;
+    drawScreen();
+    wifiFailureShown = true;
+    Serial.printf("Pulse: Wi-Fi timeout (%d)\n", static_cast<int>(WiFi.status()));
+  }
+  if (elapsed >= kWiFiRetryMs) beginWiFi();
+}
+
 bool parseState(const String& payload) {
   JsonDocument doc;
   const DeserializationError error = deserializeJson(doc, payload);
@@ -233,14 +302,14 @@ void setup() {
   stale = true;
   drawScreen();
 
-  ota.connectWiFi();
-  ota.run();
+  beginWiFi();
 
   // Force the first poll on the first loop after Wi-Fi comes up.
   lastPollAt = 0;
 }
 
 void loop() {
+  updateWiFi();
   if (WiFi.status() == WL_CONNECTED) {
     ota.handle();
     const uint32_t now = millis();
