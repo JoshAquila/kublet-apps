@@ -48,7 +48,7 @@ bool celebration = false;
 
 uint16_t colorForState(const String& value) {
   if (value == "thinking") return TFT_CYAN;
-  if (value == "building") return TFT_BLUE;
+  if (value == "building") return TFT_YELLOW;
   if (value == "success") return TFT_GREEN;
   if (value == "needs_attention") return TFT_ORANGE;
   if (value == "sleeping") return 0x7B9F;
@@ -108,18 +108,11 @@ void drawCompanion(uint16_t color) {
     ui.tft.fillRoundRect(leftEyeX, cy - 13, 18, eyeHeight, 6, color);
     ui.tft.fillRoundRect(rightEyeX, cy - 13, 18, eyeHeight, 6, color);
     if (state == "building") {
-      // A focused work face: narrowed eyes, inward brows, and three rotating
-      // work lights. It reads differently from thinking without borrowing a
-      // specific character design.
+      // A focused work face: narrowed eyes and inward brows. It reads
+      // differently from thinking without borrowing a specific character
+      // design—or adding visual clutter around the face.
       ui.tft.drawLine(cx - 31, cy - 19, cx - 13, cy - 15, color);
       ui.tft.drawLine(cx + 31, cy - 19, cx + 13, cy - 15, color);
-      const float phase = (millis() % 1200) / 1200.0f * 6.2831853f;
-      for (int i = 0; i < 3; i++) {
-        const float dotPhase = phase + i * 2.0943951f;
-        const int dotX = cx + static_cast<int>(cosf(dotPhase) * 53);
-        const int dotY = cy + static_cast<int>(sinf(dotPhase) * 34);
-        ui.tft.fillCircle(dotX, dotY, i == 0 ? 4 : 3, color);
-      }
     }
   }
 
