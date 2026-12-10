@@ -88,11 +88,11 @@ def cmd_init(args: argparse.Namespace) -> None:
                 [
                     ("0x1000", FACTORY_BOOTLOADER),
                     ("0x8000", FACTORY_PARTITIONS),
-                    ("0x9000", NVS_BIN),
                     ("0x10000", FACTORY_FIRMWARE),
                 ],
                 "factory firmware (full restore)",
             )
+            flash(port, [("0x9000", NVS_BIN)], "encrypted WiFi credentials", encrypt=True)
             print("\n✅ Factory firmware restored.")
             print("  Note: Factory firmware does not have WiFi OTA.")
             print(
@@ -105,11 +105,11 @@ def cmd_init(args: argparse.Namespace) -> None:
             port,
             [
                 ("0x8000", DEV_PARTITIONS),
-                ("0x9000", NVS_BIN),
                 ("0x10000", DEV_FIRMWARE),
             ],
-            "dev firmware + WiFi credentials",
+            "dev firmware",
         )
+        flash(port, [("0x9000", NVS_BIN)], "encrypted WiFi credentials", encrypt=True)
 
         # 6. Verify and register device
         if not args.no_wait:
