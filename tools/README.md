@@ -29,6 +29,24 @@ CLI tools for building, flashing, deploying, and emulating Kublet ESP32 apps.
 ./tools/dev logs               # stream serial output
 ```
 
+### `node tools/pulse-state.mjs`
+
+Publishes a display-safe Clank state to the production Pulse device without
+placing the runtime credential in source code, shell history, or chat. The
+credential is read at runtime from macOS Keychain.
+
+```bash
+node tools/pulse-state.mjs --state idle
+node tools/pulse-state.mjs --state building --progress 60 \
+  --headline "Building Pulse" --metric "Task=Firmware"
+node tools/pulse-state.mjs --state needs_attention \
+  --detail "A human decision is required."
+```
+
+The first local setup stores the `ac_...` Clank runtime key in Keychain under
+service `ai.openclaw.pulse.runtime-key`, account `clank`. The Kublet's separate
+`pulse_...` device key is never used by this command.
+
 **Config over WiFi**
 
 `init` writes `server_url` into NVS over USB. When your machine gets a new DHCP
