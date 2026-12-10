@@ -159,8 +159,19 @@ def blank_region(port: str, offset: str, size: int, label: str) -> None:
         tmp_path.unlink(missing_ok=True)
 
 
-def flash(port: str, flash_items: list[tuple[str, Path]], label: str) -> None:
-    """Flash one or more offset/file pairs using esptool.py."""
+def flash(
+    port: str,
+    flash_items: list[tuple[str, Path]],
+    label: str,
+    *,
+    encrypt: bool = False,
+) -> None:
+    """Flash one or more offset/file pairs using esptool.py.
+
+    Kublet vendor images are already encrypted and must be written normally.
+    Locally generated NVS content is plaintext, so it must be encrypted by the
+    device when flash encryption is enabled.
+    """
     print(f"\n⚡ Flashing {label} to {port}...")
 
     for offset, path in flash_items:
@@ -192,6 +203,8 @@ def flash(port: str, flash_items: list[tuple[str, Path]], label: str) -> None:
         "--flash_freq",
         FLASH_FREQ,
     ]
+    if encrypt:
+        cmd.append("--encrypt")
     for offset, path in flash_items:
         cmd.extend([offset, str(path)])
 
