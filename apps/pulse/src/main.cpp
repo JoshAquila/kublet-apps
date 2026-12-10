@@ -100,13 +100,26 @@ void drawCompanion(uint16_t color) {
     ui.tft.fillRect(cx - 3, cy - 18, 6, 25, color);
     ui.tft.fillCircle(cx, cy + 17, 4, color);
   } else {
+    const bool building = state == "building";
     const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 5) : 0;
-    const int eyeHeight = blink ? 3 : 15;
-    ui.tft.fillRoundRect(cx - 30 + pupilOffset, cy - 13, 18, eyeHeight, 6, color);
-    ui.tft.fillRoundRect(cx + 12 + pupilOffset, cy - 13, 18, eyeHeight, 6, color);
+    const int eyeHeight = blink ? 3 : (building ? 10 : 15);
+    const int leftEyeX = cx - 30 + pupilOffset + (building ? 4 : 0);
+    const int rightEyeX = cx + 12 + pupilOffset - (building ? 4 : 0);
+    ui.tft.fillRoundRect(leftEyeX, cy - 13, 18, eyeHeight, 6, color);
+    ui.tft.fillRoundRect(rightEyeX, cy - 13, 18, eyeHeight, 6, color);
     if (state == "building") {
+      // A focused work face: narrowed eyes, inward brows, and three rotating
+      // work lights. It reads differently from thinking without borrowing a
+      // specific character design.
+      ui.tft.drawLine(cx - 31, cy - 19, cx - 13, cy - 15, color);
+      ui.tft.drawLine(cx + 31, cy - 19, cx + 13, cy - 15, color);
       const float phase = (millis() % 1200) / 1200.0f * 6.2831853f;
-      ui.tft.fillCircle(cx + static_cast<int>(cosf(phase) * 56), cy + static_cast<int>(sinf(phase) * 39), 4, color);
+      for (int i = 0; i < 3; i++) {
+        const float dotPhase = phase + i * 2.0943951f;
+        const int dotX = cx + static_cast<int>(cosf(dotPhase) * 53);
+        const int dotY = cy + static_cast<int>(sinf(dotPhase) * 34);
+        ui.tft.fillCircle(dotX, dotY, i == 0 ? 4 : 3, color);
+      }
     }
   }
 
@@ -119,6 +132,8 @@ void drawCompanion(uint16_t color) {
   } else if (state == "needs_attention" || state == "error") {
     ui.tft.drawLine(cx - 11, cy + 15, cx, cy + 9, color);
     ui.tft.drawLine(cx, cy + 9, cx + 11, cy + 15, color);
+  } else if (state == "building") {
+    ui.tft.drawLine(cx - 13, cy + 12, cx + 13, cy + 12, color);
   } else if (state != "sleeping") {
     ui.tft.drawLine(cx - 12, cy + 11, cx + 12, cy + 11, color);
   }
