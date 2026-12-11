@@ -9,6 +9,8 @@
 namespace {
 constexpr uint32_t kPollIntervalMs = 15 * 1000;
 constexpr uint32_t kStaleAfterMs = 75 * 1000;
+constexpr uint32_t kBlinkIntervalMs = 5200;
+constexpr uint32_t kBlinkDurationMs = 130;
 constexpr int kScreenWidth = 240;
 constexpr int kCompanionTop = 12;
 constexpr int kCompanionHeight = 158;
@@ -23,6 +25,7 @@ String deviceKey;
 String serverCa;
 uint32_t lastPollAt = 0;
 uint32_t lastSuccessAt = 0;
+uint32_t lastBlinkAt = 0;
 bool hasState = false;
 bool stale = true;
 bool otaReady = false;
@@ -44,6 +47,7 @@ uint8_t metricCount = 0;
 int progress = -1;
 bool celebration = false;
 String renderedState;
+bool eyesClosed = false;
 
 uint16_t colorForState(const String& value) {
   if (value == "idle") return 0x9D3F;              // soft blue
@@ -91,8 +95,7 @@ void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t col
 
 void drawCompanion(uint16_t color) {
   const int cx = 120;
-  const int cy = 91 + ((state == "idle" || state == "thinking") ? static_cast<int>(sinf(millis() / 520.0f) * 2) : 0);
-  const bool blink = (millis() % 4200) > 3920;
+  const int cy = 91;
   const uint16_t inner = 0x18C3;
 
   // A deliberately simple, original state card: the color, face, and title
@@ -133,7 +136,7 @@ void drawCompanion(uint16_t color) {
   } else {
     const bool building = state == "building";
     const int pupilOffset = state == "thinking" ? static_cast<int>(sinf(millis() / 260.0f) * 5) : 0;
-    const int eyeHeight = blink ? 3 : (building ? 17 : 21);
+    const int eyeHeight = building ? 17 : 21;
     const int leftEyeX = cx - 34 + pupilOffset + (building ? 4 : 0);
     const int rightEyeX = cx + 14 + pupilOffset - (building ? 4 : 0);
     ui.tft.fillRoundRect(leftEyeX, cy - 21, 20, eyeHeight, 6, color);
@@ -175,11 +178,23 @@ void drawCompanion(uint16_t color) {
   }
 }
 
-void redrawCompanion() {
-  // Only repaint this canvas during animation. Full-screen redraws made eye
-  // movement flash and briefly exposed stale accent colors.
-  ui.tft.fillRect(0, kCompanionTop, kScreenWidth, kCompanionHeight, TFT_BLACK);
-  drawCompanion(colorForState(state));
+bool hasBlinkAnimation() {
+  return state == "idle" || state == "thinking";
+}
+
+void drawBlinkFrame(bool closed) {
+  // These are deliberate dirty rectangles, not a companion or screen redraw.
+  // A 240x240 TFT visibly strobes when its full face is repainted.
+  constexpr int cx = 120;
+  constexpr int cy = 91;
+  constexpr uint16_t inner = 0x18C3;
+  const uint16_t color = colorForState(state);
+  const int eyeHeight = closed ? 3 : 21;
+
+  ui.tft.fillRect(cx - 39, cy - 26, 30, 31, inner);
+  ui.tft.fillRect(cx + 9, cy - 26, 30, 31, inner);
+  ui.tft.fillRoundRect(cx - 34, cy - 21, 20, eyeHeight, 6, color);
+  ui.tft.fillRoundRect(cx + 14, cy - 21, 20, eyeHeight, 6, color);
 }
 
 String ellipsize(const String& value, size_t maxLength) {
@@ -199,6 +214,8 @@ void drawScreen() {
 void renderScreen() {
   drawScreen();
   renderedState = state;
+  eyesClosed = false;
+  lastBlinkAt = millis();
 }
 
 bool configured() {
@@ -390,6 +407,17 @@ void loop() {
     }
     const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
     stale = nextStale;
+    if (hasBlinkAnimation()) {
+      const uint32_t blinkElapsed = now - lastBlinkAt;
+      if (!eyesClosed && blinkElapsed >= kBlinkIntervalMs) {
+        eyesClosed = true;
+        drawBlinkFrame(true);
+      } else if (eyesClosed && blinkElapsed >= kBlinkIntervalMs + kBlinkDurationMs) {
+        eyesClosed = false;
+        lastBlinkAt = now;
+        drawBlinkFrame(false);
+      }
+    }
   }
   delay(16);
 }
