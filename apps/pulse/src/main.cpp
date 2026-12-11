@@ -9,7 +9,6 @@
 namespace {
 constexpr uint32_t kPollIntervalMs = 15 * 1000;
 constexpr uint32_t kStaleAfterMs = 75 * 1000;
-constexpr uint32_t kAnimationIntervalMs = 120;
 constexpr int kScreenWidth = 240;
 constexpr int kCompanionTop = 12;
 constexpr int kCompanionHeight = 158;
@@ -24,7 +23,6 @@ String deviceKey;
 String serverCa;
 uint32_t lastPollAt = 0;
 uint32_t lastSuccessAt = 0;
-uint32_t lastAnimationAt = 0;
 bool hasState = false;
 bool stale = true;
 bool otaReady = false;
@@ -45,6 +43,7 @@ Metric metrics[4];
 uint8_t metricCount = 0;
 int progress = -1;
 bool celebration = false;
+String renderedState;
 
 uint16_t colorForState(const String& value) {
   if (value == "idle") return 0x9D3F;              // soft blue
@@ -197,6 +196,11 @@ void drawScreen() {
   drawCentered(subtitleForState(state), 208, Arial_11, 0xCE79);
 }
 
+void renderScreen() {
+  drawScreen();
+  renderedState = state;
+}
+
 bool configured() {
   return serverUrl.length() > 0 && deviceKey.length() > 0 && serverCa.length() > 0;
 }
@@ -243,7 +247,7 @@ void beginWiFi() {
   headline = "Connecting Wi-Fi";
   displayDetail = ssid;
   stale = true;
-  drawScreen();
+  renderScreen();
   WiFi.mode(WIFI_STA);
   WiFi.begin(ssid.c_str(), password.c_str());
   Serial.printf("Pulse: joining Wi-Fi (%s)\n", ssid.c_str());
@@ -380,17 +384,12 @@ void loop() {
     if (lastPollAt == 0 || now - lastPollAt >= kPollIntervalMs) {
       lastPollAt = now;
       pollPulse();
-      drawScreen();
+      // State cards are intentionally static. Clearing/redrawing the panel
+      // every poll (and every animation tick) causes visible TFT flashing.
+      if (state != renderedState) renderScreen();
     }
     const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
-    if (nextStale != stale) {
-      stale = nextStale;
-      drawScreen();
-    }
-    if (templateName == "companion" && now - lastAnimationAt >= kAnimationIntervalMs) {
-      lastAnimationAt = now;
-      redrawCompanion();
-    }
+    stale = nextStale;
   }
   delay(16);
 }
