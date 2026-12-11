@@ -110,13 +110,24 @@ void drawCompanion(uint16_t color) {
   if (state == "sleeping") {
     ui.tft.fillRoundRect(cx - 32, cy - 8, 20, 5, 3, color);
     ui.tft.fillRoundRect(cx + 12, cy - 8, 20, 5, 3, color);
-    drawCentered("z", cy - 52, Arial_11, color);
+    // Two small drifting sleep marks, kept off to the right so the face stays clean.
+    ui.tft.TTFdestination(&ui.tft);
+    ui.tft.setTTFFont(Arial_11);
+    ui.tft.setTextColor(color, inner);
+    ui.tft.setCursor(cx + 53, cy - 48);
+    ui.tft.print("z");
+    ui.tft.setCursor(cx + 67, cy - 63);
+    ui.tft.print("z");
   } else if (state == "success") {
     // Closed happy eyes and an open smile.
     ui.tft.drawLine(cx - 34, cy - 9, cx - 25, cy - 17, color);
     ui.tft.drawLine(cx - 25, cy - 17, cx - 16, cy - 9, color);
     ui.tft.drawLine(cx + 16, cy - 9, cx + 25, cy - 17, color);
     ui.tft.drawLine(cx + 25, cy - 17, cx + 34, cy - 9, color);
+    ui.tft.drawLine(cx - 34, cy - 8, cx - 25, cy - 16, color);
+    ui.tft.drawLine(cx - 25, cy - 16, cx - 16, cy - 8, color);
+    ui.tft.drawLine(cx + 16, cy - 8, cx + 25, cy - 16, color);
+    ui.tft.drawLine(cx + 25, cy - 16, cx + 34, cy - 8, color);
   } else if (state == "needs_attention" || state == "error") {
     ui.tft.fillRoundRect(cx - 32, cy - 19, 18, 18, 5, color);
     ui.tft.fillRoundRect(cx + 14, cy - 19, 18, 18, 5, color);
@@ -144,15 +155,24 @@ void drawCompanion(uint16_t color) {
     ui.tft.drawLine(cx - 12, cy + 19, cx, cy + 23, color);
     ui.tft.drawLine(cx, cy + 23, cx + 12, cy + 19, color);
     ui.tft.drawLine(cx + 12, cy + 19, cx + 23, cy + 8, color);
+    ui.tft.drawLine(cx - 22, cy + 9, cx - 11, cy + 20, color);
+    ui.tft.drawLine(cx - 11, cy + 20, cx, cy + 24, color);
+    ui.tft.drawLine(cx, cy + 24, cx + 11, cy + 20, color);
+    ui.tft.drawLine(cx + 11, cy + 20, cx + 22, cy + 9, color);
   } else if (state == "needs_attention" || state == "error") {
-    ui.tft.drawLine(cx - 18, cy + 21, cx, cy + 11, color);
-    ui.tft.drawLine(cx, cy + 11, cx + 18, cy + 21, color);
+    // Attention is deliberately neutral: waiting for a human, not panicking.
+    ui.tft.fillRoundRect(cx - 21, cy + 18, 42, 7, 3, color);
   } else if (state == "building") {
     ui.tft.fillRoundRect(cx - 22, cy + 15, 44, 6, 3, color);
   } else if (state != "sleeping") {
-    ui.tft.drawLine(cx - 20, cy + 10, cx - 9, cy + 18, color);
-    ui.tft.drawLine(cx - 9, cy + 18, cx + 9, cy + 18, color);
-    ui.tft.drawLine(cx + 9, cy + 18, cx + 20, cy + 10, color);
+    // Keep the friendly idle/thinking smile comfortably below the eyes,
+    // with a little more visual weight at this display size.
+    ui.tft.drawLine(cx - 20, cy + 14, cx - 9, cy + 22, color);
+    ui.tft.drawLine(cx - 9, cy + 22, cx + 9, cy + 22, color);
+    ui.tft.drawLine(cx + 9, cy + 22, cx + 20, cy + 14, color);
+    ui.tft.drawLine(cx - 19, cy + 15, cx - 8, cy + 23, color);
+    ui.tft.drawLine(cx - 8, cy + 23, cx + 8, cy + 23, color);
+    ui.tft.drawLine(cx + 8, cy + 23, cx + 19, cy + 15, color);
   }
 }
 
