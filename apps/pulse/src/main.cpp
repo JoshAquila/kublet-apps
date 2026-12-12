@@ -174,6 +174,23 @@ void drawCompanion(uint16_t color) {
   }
 }
 
+void drawCounter(uint16_t color) {
+  const String primaryValue = metricCount > 0 ? metrics[0].value : "--";
+  const String primaryLabel = metricCount > 0 ? metrics[0].label : "Products checked today";
+  const String secondaryValue = metricCount > 1 ? metrics[1].value : "--";
+  const String secondaryLabel = metricCount > 1 ? metrics[1].label : "Lifetime products checked";
+
+  // ChekIt is a metric device, not a tiny Clank. Keep the information
+  // legible from across a desk and reserve the accent colour for the count.
+  ui.tft.drawRoundRect(12, 12, 216, 216, 22, 0x4208);
+  drawCentered(headline.length() ? headline : "ChekIt", 29, Arial_20_Bold, color);
+  drawCentered(primaryValue, 78, Arial_48_Bold, color);
+  drawCentered(primaryLabel, 133, Arial_11, 0xCE79);
+  ui.tft.drawFastHLine(32, 157, 176, 0x4208);
+  drawCentered(secondaryValue, 177, Arial_20_Bold, TFT_WHITE);
+  drawCentered(secondaryLabel, 207, Arial_11, 0xCE79);
+}
+
 String ellipsize(const String& value, size_t maxLength) {
   if (value.length() <= maxLength) return value;
   return value.substring(0, maxLength - 3) + "...";
@@ -183,9 +200,13 @@ void drawScreen() {
   const uint16_t accent = colorForState(state);
   ui.tft.fillScreen(TFT_BLACK);
 
-  drawCompanion(accent);
-  drawCentered(labelForState(state), 179, Arial_20_Bold, accent);
-  drawCentered(subtitleForState(state), 208, Arial_11, 0xCE79);
+  if (templateName == "counter") {
+    drawCounter(accent);
+  } else {
+    drawCompanion(accent);
+    drawCentered(labelForState(state), 179, Arial_20_Bold, accent);
+    drawCentered(subtitleForState(state), 208, Arial_11, 0xCE79);
+  }
 }
 
 void renderScreen() {
