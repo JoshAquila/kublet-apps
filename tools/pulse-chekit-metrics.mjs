@@ -56,6 +56,8 @@ if (!Number.isSafeInteger(metrics?.today) || metrics.today < 0 ||
   throw new Error('ChekIt metrics response must contain non-negative integer today and lifetime values.');
 }
 
+const numberFormat = new Intl.NumberFormat('en-US');
+
 const response = await fetch(args.endpoint ?? 'https://be.getever.ai/runtime/pulse/publish', {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-agent-control-key': runtimeKey },
@@ -68,8 +70,8 @@ const response = await fetch(args.endpoint ?? 'https://be.getever.ai/runtime/pul
       headline: 'ChekIt',
       detail: 'Product checks',
       metrics: [
-        { label: 'Today', value: String(metrics.today) },
-        { label: 'Lifetime', value: String(metrics.lifetime) },
+        { label: 'Today', value: numberFormat.format(metrics.today) },
+        { label: 'Lifetime', value: numberFormat.format(metrics.lifetime) },
       ],
     },
   }),
