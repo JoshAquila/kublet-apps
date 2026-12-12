@@ -43,7 +43,7 @@ Metric metrics[4];
 uint8_t metricCount = 0;
 int progress = -1;
 bool celebration = false;
-String renderedState;
+String renderedSignature;
 
 uint16_t colorForState(const String& value) {
   if (value == "idle") return 0x9D3F;              // soft blue
@@ -209,9 +209,17 @@ void drawScreen() {
   }
 }
 
+String screenSignature() {
+  String signature = templateName + "|" + state + "|" + headline + "|" + displayDetail;
+  for (uint8_t index = 0; index < metricCount; index++) {
+    signature += "|" + metrics[index].label + "=" + metrics[index].value;
+  }
+  return signature;
+}
+
 void renderScreen() {
   drawScreen();
-  renderedState = state;
+  renderedSignature = screenSignature();
 }
 
 bool configured() {
@@ -399,7 +407,7 @@ void loop() {
       pollPulse();
       // State cards are intentionally static. Clearing/redrawing the panel
       // every poll (and every animation tick) causes visible TFT flashing.
-      if (state != renderedState) renderScreen();
+      if (screenSignature() != renderedSignature) renderScreen();
     }
     const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
     stale = nextStale;
