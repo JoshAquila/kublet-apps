@@ -9,8 +9,6 @@
 namespace {
 constexpr uint32_t kPollIntervalMs = 15 * 1000;
 constexpr uint32_t kStaleAfterMs = 75 * 1000;
-constexpr uint32_t kBlinkIntervalMs = 5200;
-constexpr uint32_t kBlinkDurationMs = 130;
 constexpr int kScreenWidth = 240;
 constexpr int kCompanionTop = 12;
 constexpr int kCompanionHeight = 158;
@@ -25,7 +23,6 @@ String deviceKey;
 String serverCa;
 uint32_t lastPollAt = 0;
 uint32_t lastSuccessAt = 0;
-uint32_t lastBlinkAt = 0;
 bool hasState = false;
 bool stale = true;
 bool otaReady = false;
@@ -47,7 +44,6 @@ uint8_t metricCount = 0;
 int progress = -1;
 bool celebration = false;
 String renderedState;
-bool eyesClosed = false;
 
 uint16_t colorForState(const String& value) {
   if (value == "idle") return 0x9D3F;              // soft blue
@@ -178,25 +174,6 @@ void drawCompanion(uint16_t color) {
   }
 }
 
-bool hasBlinkAnimation() {
-  return state == "idle" || state == "thinking";
-}
-
-void drawBlinkFrame(bool closed) {
-  // These are deliberate dirty rectangles, not a companion or screen redraw.
-  // A 240x240 TFT visibly strobes when its full face is repainted.
-  constexpr int cx = 120;
-  constexpr int cy = 91;
-  constexpr uint16_t inner = 0x18C3;
-  const uint16_t color = colorForState(state);
-  const int eyeHeight = closed ? 3 : 21;
-
-  ui.tft.fillRect(cx - 39, cy - 26, 30, 31, inner);
-  ui.tft.fillRect(cx + 9, cy - 26, 30, 31, inner);
-  ui.tft.fillRoundRect(cx - 34, cy - 21, 20, eyeHeight, 6, color);
-  ui.tft.fillRoundRect(cx + 14, cy - 21, 20, eyeHeight, 6, color);
-}
-
 String ellipsize(const String& value, size_t maxLength) {
   if (value.length() <= maxLength) return value;
   return value.substring(0, maxLength - 3) + "...";
@@ -214,8 +191,6 @@ void drawScreen() {
 void renderScreen() {
   drawScreen();
   renderedState = state;
-  eyesClosed = false;
-  lastBlinkAt = millis();
 }
 
 bool configured() {
@@ -407,17 +382,6 @@ void loop() {
     }
     const bool nextStale = lastSuccessAt == 0 || now - lastSuccessAt > kStaleAfterMs;
     stale = nextStale;
-    if (hasBlinkAnimation()) {
-      const uint32_t blinkElapsed = now - lastBlinkAt;
-      if (!eyesClosed && blinkElapsed >= kBlinkIntervalMs) {
-        eyesClosed = true;
-        drawBlinkFrame(true);
-      } else if (eyesClosed && blinkElapsed >= kBlinkIntervalMs + kBlinkDurationMs) {
-        eyesClosed = false;
-        lastBlinkAt = now;
-        drawBlinkFrame(false);
-      }
-    }
   }
   delay(16);
 }
