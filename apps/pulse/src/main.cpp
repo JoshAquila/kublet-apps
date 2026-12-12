@@ -89,6 +89,14 @@ void drawCentered(const String& text, int y, const tftfont_t& font, uint16_t col
   ui.tft.print(text);
 }
 
+void drawLeft(const String& text, int x, int y, const tftfont_t& font, uint16_t color) {
+  ui.tft.TTFdestination(&ui.tft);
+  ui.tft.setTTFFont(font);
+  ui.tft.setTextColor(color, TFT_BLACK);
+  ui.tft.setCursor(x, y);
+  ui.tft.print(text);
+}
+
 void drawCompanion(uint16_t color) {
   const int cx = 120;
   const int cy = 91;
@@ -180,15 +188,13 @@ void drawCounter(uint16_t color) {
   const String secondaryValue = metricCount > 1 ? metrics[1].value : "--";
   const String secondaryLabel = metricCount > 1 ? metrics[1].label : "Lifetime products checked";
 
-  // ChekIt is a metric device, not a tiny Clank. Keep the information
-  // legible from across a desk and reserve the accent colour for the count.
-  ui.tft.drawRoundRect(12, 12, 216, 216, 22, 0x4208);
+  // Lifetime is the anchor metric. Today's count is intentionally quieter
+  // and left-aligned so a quick glance reads the total first.
   drawCentered(headline.length() ? headline : "ChekIt", 29, Arial_20_Bold, color);
-  drawCentered(primaryValue, 78, Arial_48_Bold, color);
-  drawCentered(primaryLabel, 133, Arial_11, 0xCE79);
-  ui.tft.drawFastHLine(32, 157, 176, 0x4208);
-  drawCentered(secondaryValue, 177, Arial_20_Bold, TFT_WHITE);
-  drawCentered(secondaryLabel, 207, Arial_11, 0xCE79);
+  drawCentered(primaryValue, 86, Arial_48_Bold, color);
+  drawCentered(primaryLabel, 139, Arial_11, 0xCE79);
+  drawLeft(secondaryLabel, 25, 175, Arial_11, 0xCE79);
+  drawLeft(secondaryValue, 25, 198, Arial_18_Bold, TFT_WHITE);
 }
 
 String ellipsize(const String& value, size_t maxLength) {
