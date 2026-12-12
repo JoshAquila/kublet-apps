@@ -70,8 +70,8 @@ const response = await fetch(args.endpoint ?? 'https://be.getever.ai/runtime/pul
       headline: 'ChekIt',
       detail: 'Product checks',
       metrics: [
-        { label: 'Today', value: numberFormat.format(metrics.today) },
         { label: 'Lifetime', value: numberFormat.format(metrics.lifetime) },
+        { label: 'Today', value: numberFormat.format(metrics.today) },
       ],
     },
   }),
