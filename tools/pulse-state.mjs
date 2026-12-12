@@ -31,6 +31,7 @@ function usage(exitCode = 0) {
 Options:
   --headline <text>       Override the display headline.
   --detail <text>         Override the display detail.
+  --template <name>       companion (default), counter, status, notification, or celebration.
   --progress <0-100>      Optional progress value.
   --expires-in <seconds>  Clear this state after the specified duration.
   --metric <label=value>  Repeat up to four times.
@@ -80,12 +81,15 @@ try {
 }
 
 const display = {
-  template: 'companion',
+  template: args.template ?? 'companion',
   state: args.state,
   headline: args.headline ?? defaultHeadline,
   detail: args.detail ?? defaultDetail,
   metrics,
 };
+if (!['companion', 'counter', 'status', 'notification', 'celebration'].includes(display.template)) {
+  throw new Error('--template must be companion, counter, status, notification, or celebration.');
+}
 if (args.progress !== undefined) {
   const progress = Number(args.progress);
   if (!Number.isFinite(progress) || progress < 0 || progress > 100) {
