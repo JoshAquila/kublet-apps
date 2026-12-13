@@ -97,6 +97,8 @@ void drawLeft(const String& text, int x, int y, const tftfont_t& font, uint16_t 
   ui.tft.print(text);
 }
 
+String ellipsize(const String& value, size_t maxLength);
+
 void drawCompanion(uint16_t color) {
   const int cx = 120;
   const int cy = 91;
@@ -197,6 +199,33 @@ void drawCounter(uint16_t color) {
   drawLeft(secondaryValue, 25, 198, Arial_18_Bold, TFT_WHITE);
 }
 
+void drawConfigur(uint16_t color) {
+  // Configur deliberately gets a different visual hierarchy than ChekIt:
+  // the lifetime total is the hero, today's activity is a quiet secondary,
+  // and an optional third aggregate can sit at the bottom without crowding
+  // the screen. Values remain entirely server-supplied; this firmware never
+  // invents product/configuration counts.
+  const String lifetimeValue = metricCount > 0 ? metrics[0].value : "--";
+  const String lifetimeLabel = metricCount > 0 ? metrics[0].label : "Configured";
+  const String todayValue = metricCount > 1 ? metrics[1].value : "--";
+  const String todayLabel = metricCount > 1 ? metrics[1].label : "Today";
+  const bool hasSupplement = metricCount > 2;
+
+  drawCentered("CONFIGUR", 25, Arial_20_Bold, color);
+  drawCentered(lifetimeValue, 80, Arial_48_Bold, color);
+  drawCentered(lifetimeLabel, 132, Arial_11, 0xCE79);
+
+  drawLeft(todayLabel, 25, 166, Arial_11, 0xCE79);
+  drawLeft(todayValue, 25, 189, Arial_18_Bold, TFT_WHITE);
+
+  if (hasSupplement) {
+    const String supplemental = ellipsize(metrics[2].label + ": " + metrics[2].value, 30);
+    drawLeft(supplemental, 25, 216, Arial_11, 0xCE79);
+  } else if (displayDetail.length()) {
+    drawLeft(ellipsize(displayDetail, 30), 25, 216, Arial_11, 0xCE79);
+  }
+}
+
 String ellipsize(const String& value, size_t maxLength) {
   if (value.length() <= maxLength) return value;
   return value.substring(0, maxLength - 3) + "...";
@@ -208,6 +237,8 @@ void drawScreen() {
 
   if (templateName == "counter") {
     drawCounter(accent);
+  } else if (templateName == "configur") {
+    drawConfigur(accent);
   } else {
     drawCompanion(accent);
     drawCentered(labelForState(state), 179, Arial_20_Bold, accent);
