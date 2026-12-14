@@ -87,8 +87,8 @@ const display = {
   detail: args.detail ?? defaultDetail,
   metrics,
 };
-if (!['companion', 'counter', 'status', 'notification', 'celebration'].includes(display.template)) {
-  throw new Error('--template must be companion, counter, status, notification, or celebration.');
+if (!['companion', 'counter', 'configur', 'status', 'notification', 'celebration'].includes(display.template)) {
+  throw new Error('--template must be companion, counter, configur, status, notification, or celebration.');
 }
 if (args.progress !== undefined) {
   const progress = Number(args.progress);

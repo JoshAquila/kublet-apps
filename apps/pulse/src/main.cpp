@@ -232,7 +232,11 @@ String ellipsize(const String& value, size_t maxLength) {
 }
 
 void drawScreen() {
-  const uint16_t accent = colorForState(state);
+  // Fleet roles retain a stable visual identity at a glance. State colors
+  // still belong to Clank's companion cards; metric boards get their own.
+  const uint16_t accent = templateName == "counter" ? 0x9DF3   // ChekIt mint
+    : templateName == "configur" ? 0xB39F                       // Configur violet
+    : colorForState(state);
   ui.tft.fillScreen(TFT_BLACK);
 
   if (templateName == "counter") {
